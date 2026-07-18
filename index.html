@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ҚМЖ Генераторы - Ұстаздарға арналған көмекші</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        /* Кестенің алдын ала қарау стилі (Word-қа көшірілетін форматтан сәл бөлек, UI үшін) */
+        .preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+        .preview-table th, .preview-table td {
+            border: 1px solid #d1d5db;
+            padding: 0.5rem;
+            vertical-align: top;
+        }
+        .preview-table th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            text-align: left;
+        }
+        
+        /* Жүктелу анимациясы */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Хабарлама (Toast) стилі */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #10B981; /* Emerald 500 */
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 50;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+        }
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+
+        /* Скроллбардты әдемілеу */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        
+        <header class="mb-8 text-center md:text-left flex flex-col md:flex-row justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">ҚМЖ Генераторы <span class="text-blue-600">AI</span></h1>
+                <p class="text-gray-500 mt-2">ҚР Оқу-ағарту министрлігі стандарттарына сай сабақ жоспарын құрастырушы</p>
+            </div>
+            <div class="mt-4 md:mt-0 text-sm font-medium text-gray-500 bg-blue-50 px-4 py-2 rounded-lg border border-blue-100">
+                Заманауи әдіс-тәсілдер • Жоғары деңгейлі жауаптар
+            </div>
+        </header>
+
+        <div class="flex flex-col lg:flex-row gap-6">
+            
+            <!-- Сол жақ: Форма -->
+            <div class="w-full lg:w-1/3 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700 border-b pb-2">Сабақ мәліметтері</h2>
+                
+                <form id="lessonForm" class="space-y-4 text-sm">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-gray-600 font-medium mb-1">Бөлім атауы</label>
+                            <input type="text" id="section" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Мысалы: Адамгершілік..." required>
+                        </div>
+                        <div>
+                            <label class="block text-gray-600 font-medium mb-1">Мектеп</label>
+                            <input type="text" id="school" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Мектеп атауы" required>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-gray-600 font-medium mb-1">Пән</label>
+                            <select id="subject" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                                <option value="Қазақ тілі">Қазақ тілі</option>
+                                <option value="Қазақ әдебиеті">Қазақ әдебиеті</option>
+                                <option value="Қазақстан тарихы">Қазақстан тарихы</option>
+                                <option value="Дүниежүзі тарихы">Дүниежүзі тарихы</option>
+                                <option value="География">География</option>
+                                <option value="Биология">Биология</option>
+                                <option value="Математика">Математика</option>
+                                <option value="Информатика">Информатика</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-gray-600 font-medium mb-1">Мұғалім</label>
+                            <input type="text" id="teacher" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Аты-жөні" required>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-gray-600 font-medium mb-1">Сынып</label>
+                            <select id="grade" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                                <option value="11">11</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-gray-600 font-medium mb-1">Күні</label>
+                            <input type="date" id="date" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-600 font-medium mb-1">Сабақ тақырыбы</label>
+                        <input type="text" id="topic" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Тақырыпты толық жазыңыз" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-600 font-medium mb-1">Оқу мақсаты</label>
+                        <textarea id="objectives" rows="2" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none resize-none" placeholder="Мысалы: 5.2.4.1. Көркем шығармадан алған әсерін сипаттап..." required></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-600 font-medium mb-1">Арнайы сұраныс / Мәтін / Нұсқау</label>
+                        <textarea id="promptText" rows="4" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none resize-none" placeholder="Осы жерге шығарма мәтінін, кейіпкерлерді немесе сабақта қандай әдістер болғанын қалайтыныңызды жазыңыз..." required></textarea>
+                        <p class="text-xs text-gray-400 mt-1">Осы мәліметке сүйеніп AI сабақ барысын генерациялайды.</p>
+                    </div>
+
+                    <button type="submit" id="generateBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 flex justify-center items-center gap-2">
+                        <span>Генерациялау</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Оң жақ: Нәтиже және Алдын ала қарау -->
+            <div class="w-full lg:w-2/3 bg-white p-0 md:p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col relative overflow-hidden">
+                
+                <div class="flex justify-between items-center p-4 md:p-0 mb-4 border-b pb-4">
+                    <h2 class="text-xl font-semibold text-gray-700">Дайын жоспар (Алдын ала қарау)</h2>
+                    <button id="copyBtn" class="bg-emerald-500 hover:bg-emerald-600 text-white font-medium py-2 px-4 rounded-lg transition duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                        </svg>
+                        Word-қа көшіру
+                    </button>
+                </div>
+
+                <!-- Жүктелу экраны -->
+                <div id="loadingScreen" class="absolute inset-0 bg-white/90 z-10 flex flex-col items-center justify-center hidden">
+                    <div class="loader mb-4"></div>
+                    <p class="text-blue-600 font-medium">Әдіскерлік сараптама жасалып, жоспар құрастырылуда...</p>
+                    <p class="text-gray-400 text-sm mt-2 text-center max-w-md px-4">Бұл шамамен 10-15 секунд алуы мүмкін. Оқушылардың ықтимал жауаптары жазылуда.</p>
+                </div>
+
+                <!-- Бос экран -->
+                <div id="emptyScreen" class="flex-1 flex flex-col items-center justify-center text-gray-400 py-20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <p>Мәліметтерді толтырып, "Генерациялау" батырмасын басыңыз.</p>
+                </div>
+
+                <!-- Алдын ала қарау контейнері (UI үшін) -->
+                <div id="previewContainer" class="overflow-x-auto hidden px-4 md:px-0">
+                    <!-- HTML арқылы толтырылады -->
+                </div>
+
+                <!-- Жасырын контейнер (Тек Word-қа көшіру үшін арнайы inline стильдері бар кесте) -->
+                <div id="wordExportContainer" style="position: absolute; left: -9999px; top: -9999px;">
+                    <!-- Бұл жерге Word-қа арналған таза кесте түседі -->
+                </div>
+                
+            </div>
+        </div>
+    </div>
+
+    <!-- Хабарлама (Toast) -->
+    <div id="toast">Кесте алмасу буферіне көшірілді! Енді Word-қа қоя беріңіз. (Ctrl+V)</div>
+
+    <script>
+        // Бүгінгі күнді автоматты түрде қою
+        document.getElementById('date').valueAsDate = new Date();
+
+        // UI элементтері
+        const form = document.getElementById('lessonForm');
+        const generateBtn = document.getElementById('generateBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const loadingScreen = document.getElementById('loadingScreen');
+        const emptyScreen = document.getElementById('emptyScreen');
+        const previewContainer = document.getElementById('previewContainer');
+        const wordExportContainer = document.getElementById('wordExportContainer');
+        const toast = document.getElementById('toast');
+
+        // Gemini API баптаулары
+        const API_KEY = ""; // Canvas ортасында автоматты түрде беріледі
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${API_KEY}`;
+
+        // Toast хабарламасын көрсету функциясы
+        function showToast(message) {
+            toast.textContent = message;
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        // Жүктелу күйін басқару
+        function setLoading(isLoading) {
+            if (isLoading) {
+                generateBtn.disabled = true;
+                generateBtn.classList.add('opacity-70', 'cursor-wait');
+                loadingScreen.classList.remove('hidden');
+                emptyScreen.classList.add('hidden');
+                previewContainer.classList.add('hidden');
+            } else {
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('opacity-70', 'cursor-wait');
+                loadingScreen.classList.add('hidden');
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // Мәліметтерді жинау
+            const formData = {
+                section: document.getElementById('section').value,
+                school: document.getElementById('school').value,
+                subject: document.getElementById('subject').value,
+                teacher: document.getElementById('teacher').value,
+                grade: document.getElementById('grade').value,
+                date: document.getElementById('date').value,
+                topic: document.getElementById('topic').value,
+                objectives: document.getElementById('objectives').value,
+                promptText: document.getElementById('promptText').value
+            };
+
+            setLoading(true);
+
+            // LLM-ге арналған жүйелік нұсқау (Persona)
+            const systemInstruction = `Сіз ҚР Оқу ағарту министрлігі жанындағы ең мықты әдіскер, тілші, әдебиетші ғалым дәрежесіндегі ұстазсыз.
+Сіздің міндетіңіз - берілген тақырып, оқу мақсаты және мұғалімнің сұранысы негізінде жоғары деңгейлі, заманауи әдіс-тәсілдерге (ПОПС, RAFT, Бағдаршам, Сөздік гол, Кейіпке ену т.б.) негізделген қысқа мерзімді сабақ жоспарының (ҚМЖ) барысын құрастыру.
+Оқушының іс-әрекеті бағанында тапсырмалардың ықтимал ЖОҒАРЫ ДЕҢГЕЙЛІ жауаптарын толық, нақты мысалдармен жазыңыз (жай ғана 'оқушылар жауап береді' демей, нақты не деп жауап беретінін үлгі ретінде жазыңыз).
+Бағалау критерийлері мен дескрипторларды ұмытпаңыз.`;
+
+            // LLM-ге арналған қолданушы сұранысы
+            const userPrompt = `Пән: ${formData.subject}
+Сынып: ${formData.grade}
+Тақырып: ${formData.topic}
+Оқу мақсаты: ${formData.objectives}
+Мұғалімнің арнайы сұранысы / Шығарма немесе сабақ мәтіні: ${formData.promptText}
+
+Осы мәліметтерге сүйеніп, JSON форматында мына құрылымды қайтарыңыз. Ортасында кемінде 3 түрлі мағыналы, креативті тапсырма болсын. HTML тегтерін (мысалы <b>, <br>) мәтін ішінде әдемілік үшін қолдана аласыз.`;
+
+            // JSON Schema құру
+            const schema = {
+                type: "OBJECT",
+                properties: {
+                    "sabakMaksaty": { type: "STRING", description: "Сабақ мақсаты (оқушылар не істейді, не үйренеді)" },
+                    "kundylyktar": { type: "STRING", description: "Құндылықтар" },
+                    "basy": {
+                        type: "OBJECT",
+                        description: "Сабақтың басы (Ұйымдастыру, ой шақыру 5 мин)",
+                        properties: {
+                            "pedagog": { type: "STRING" },
+                            "okushy": { type: "STRING" },
+                            "bagalau": { type: "STRING" },
+                            "resurs": { type: "STRING" }
+                        }
+                    },
+                    "ortasy": {
+                        type: "ARRAY",
+                        description: "Сабақтың ортасы (Негізгі тапсырмалар 35 мин). Кемі 3 тапсырма.",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                "pedagog": { type: "STRING", description: "Әдіс атауы, тапсырма шарты, саралау, ФС" },
+                                "okushy": { type: "STRING", description: "Оқушы әрекеті және ЫҚТИМАЛ ТОЛЫҚ ЖАУАП ҮЛГІСІ" },
+                                "bagalau": { type: "STRING", description: "Қалыптастырушы бағалау және дескрипторлар" },
+                                "resurs": { type: "STRING", description: "Қолданылатын ресурстар" }
+                            }
+                        }
+                    },
+                    "sony": {
+                        type: "OBJECT",
+                        description: "Сабақтың соңы (Рефлексия, үй тапсырмасы 5 мин)",
+                        properties: {
+                            "pedagog": { type: "STRING" },
+                            "okushy": { type: "STRING" },
+                            "bagalau": { type: "STRING" },
+                            "resurs": { type: "STRING" }
+                        }
+                    }
+                },
+                required: ["sabakMaksaty", "kundylyktar", "basy", "ortasy", "sony"]
+            };
+
+            // API Payload
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: schema
+                }
+            };
+
+            try {
+                // Exponential backoff үшін қайталау логикасы қажет болған жағдайда (қарапайым fetch)
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates.length > 0) {
+                    const jsonText = result.candidates[0].content.parts[0].text;
+                    const generatedData = JSON.parse(jsonText);
+                    
+                    // Кестелерді құру
+                    renderTables(formData, generatedData);
+                    
+                    previewContainer.classList.remove('hidden');
+                    copyBtn.disabled = false;
+                } else {
+                    showToast("Қате пайда болды. Қайта көріңіз.");
+                }
+            } catch (error) {
+                console.error(error);
+                showToast("Желі немесе сервер қатесі.");
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        function renderTables(formData, data) {
+            // Мәтіндегі жаңа жолдарды <br> тегіне ауыстыратын көмекші функция
+            const formatText = (text) => text.replace(/\n/g, '<br>');
+
+            // 1. UI ҮШІН АЛДЫН АЛА ҚАРАУ КЕСТЕСІ (Tailwind сыныптарымен)
+            let previewHtml = `
+                <h3 class="text-center font-bold mb-2">Қысқа мерзімді (сабақ) жоспар</h3>
+                <table class="preview-table mb-6">
+                    <tbody>
+                        <tr>
+                            <th class="w-1/4">Бөлім:</th>
+                            <td class="w-1/4">${formData.section}</td>
+                            <th class="w-1/4">Мектеп:</th>
+                            <td class="w-1/4">${formData.school}</td>
+                        </tr>
+                        <tr>
+                            <th>Пәні:</th>
+                            <td>${formData.subject}</td>
+                            <th>Мұғалім:</th>
+                            <td>${formData.teacher}</td>
+                        </tr>
+                        <tr>
+                            <th>Күні:</th>
+                            <td colspan="3">${formData.date}</td>
+                        </tr>
+                        <tr>
+                            <th>Сынып: ${formData.grade}</th>
+                            <td>Қатысқандар саны: </td>
+                            <th>Қатыспағандар:</th>
+                            <td></td>
+                        </tr>
+                        <tr>
+                            <th>Тақырып:</th>
+                            <td colspan="3" class="font-semibold">${formData.topic}</td>
+                        </tr>
+                        <tr>
+                            <th>Оқу мақсаты:</th>
+                            <td colspan="3">${formatText(formData.objectives)}</td>
+                        </tr>
+                        <tr>
+                            <th>Сабақ мақсаты:</th>
+                            <td colspan="3">${formatText(data.sabakMaksaty)}</td>
+                        </tr>
+                        <tr>
+                            <th>Құндылықтар:</th>
+                            <td colspan="3">${formatText(data.kundylyktar)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3 class="text-center font-bold mb-2">Сабақтың барысы</h3>
+                <table class="preview-table">
+                    <thead>
+                        <tr>
+                            <th class="w-[10%] text-center">Сабақ кезеңі/Уақыт</th>
+                            <th class="w-[25%] text-center">Педагогтің әрекеті</th>
+                            <th class="w-[35%] text-center">Оқушының әрекеті</th>
+                            <th class="w-[15%] text-center">Бағалау</th>
+                            <th class="w-[15%] text-center">Ресурс</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Басы -->
+                        <tr>
+                            <td class="font-semibold text-center">Сабақтың басы (5 мин)</td>
+                            <td>${formatText(data.basy.pedagog)}</td>
+                            <td>${formatText(data.basy.okushy)}</td>
+                            <td>${formatText(data.basy.bagalau)}</td>
+                            <td>${formatText(data.basy.resurs)}</td>
+                        </tr>
+                        <!-- Ортасы -->
+                        `;
+            
+            data.ortasy.forEach((item, index) => {
+                previewHtml += `
+                        <tr>
+                            <td class="font-semibold text-center">Сабақтың ортасы (35 мин)</td>
+                            <td>${formatText(item.pedagog)}</td>
+                            <td>${formatText(item.okushy)}</td>
+                            <td>${formatText(item.bagalau)}</td>
+                            <td>${formatText(item.resurs)}</td>
+                        </tr>`;
+            });
+
+            previewHtml += `
+                        <!-- Соңы -->
+                        <tr>
+                            <td class="font-semibold text-center">Сабақтың соңы (5 мин)</td>
+                            <td>${formatText(data.sony.pedagog)}</td>
+                            <td>${formatText(data.sony.okushy)}</td>
+                            <td>${formatText(data.sony.bagalau)}</td>
+                            <td>${formatText(data.sony.resurs)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+            previewContainer.innerHTML = previewHtml;
+
+            // 2. WORD-ҚА АРНАЛҒАН ЖАСЫРЫН КЕСТЕ (Тек Inline стильдер)
+            const baseStyle = "border: 1px solid black; padding: 6px; font-family: 'Times New Roman', Times, serif; font-size: 12pt; vertical-align: top;";
+            const thStyle = baseStyle + " font-weight: bold; background-color: #f2f2f2; text-align: left;";
+            const centerThStyle = thStyle + " text-align: center;";
+            
+            let wordHtml = `
+                <div style="font-family: 'Times New Roman', Times, serif;">
+                    <p style="text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 10px;">Қысқа мерзімді (сабақ) жоспар</p>
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                        <tbody>
+                            <tr>
+                                <th style="${thStyle} width: 25%;">Бөлім:</th>
+                                <td style="${baseStyle} width: 25%;">${formData.section}</td>
+                                <th style="${thStyle} width: 25%;">Мектеп:</th>
+                                <td style="${baseStyle} width: 25%;">${formData.school}</td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Пәні:</th>
+                                <td style="${baseStyle}">${formData.subject}</td>
+                                <th style="${thStyle}">Мұғалім:</th>
+                                <td style="${baseStyle}">${formData.teacher}</td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Күні:</th>
+                                <td style="${baseStyle}" colspan="3">${formData.date}</td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Сынып: ${formData.grade}</th>
+                                <td style="${baseStyle}">Қатысқандар саны: </td>
+                                <th style="${thStyle}">Қатыспағандар:</th>
+                                <td style="${baseStyle}"></td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Тақырып:</th>
+                                <td style="${baseStyle} font-weight: bold;" colspan="3">${formData.topic}</td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Оқу мақсаты:</th>
+                                <td style="${baseStyle}" colspan="3">${formatText(formData.objectives)}</td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Сабақ мақсаты:</th>
+                                <td style="${baseStyle}" colspan="3">${formatText(data.sabakMaksaty)}</td>
+                            </tr>
+                            <tr>
+                                <th style="${thStyle}">Құндылықтар:</th>
+                                <td style="${baseStyle}" colspan="3">${formatText(data.kundylyktar)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p style="text-align: center; font-weight: bold; font-size: 14pt; margin-bottom: 10px;">Сабақтың барысы</p>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr>
+                                <th style="${centerThStyle} width: 15%;">Сабақ кезеңі/Уақыт</th>
+                                <th style="${centerThStyle} width: 25%;">Педагогтің әрекеті</th>
+                                <th style="${centerThStyle} width: 35%;">Оқушының әрекеті</th>
+                                <th style="${centerThStyle} width: 12%;">Бағалау</th>
+                                <th style="${centerThStyle} width: 13%;">Ресурс</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="${baseStyle} text-align: center; font-weight: bold;">Сабақтың басы (5 мин)</td>
+                                <td style="${baseStyle}">${formatText(data.basy.pedagog)}</td>
+                                <td style="${baseStyle}">${formatText(data.basy.okushy)}</td>
+                                <td style="${baseStyle}">${formatText(data.basy.bagalau)}</td>
+                                <td style="${baseStyle}">${formatText(data.basy.resurs)}</td>
+                            </tr>
+                            `;
+                            
+            data.ortasy.forEach((item) => {
+                wordHtml += `
+                            <tr>
+                                <td style="${baseStyle} text-align: center; font-weight: bold;">Сабақтың ортасы (35 мин)</td>
+                                <td style="${baseStyle}">${formatText(item.pedagog)}</td>
+                                <td style="${baseStyle}">${formatText(item.okushy)}</td>
+                                <td style="${baseStyle}">${formatText(item.bagalau)}</td>
+                                <td style="${baseStyle}">${formatText(item.resurs)}</td>
+                            </tr>`;
+            });
+
+            wordHtml += `
+                            <tr>
+                                <td style="${baseStyle} text-align: center; font-weight: bold;">Сабақтың соңы (5 мин)</td>
+                                <td style="${baseStyle}">${formatText(data.sony.pedagog)}</td>
+                                <td style="${baseStyle}">${formatText(data.sony.okushy)}</td>
+                                <td style="${baseStyle}">${formatText(data.sony.bagalau)}</td>
+                                <td style="${baseStyle}">${formatText(data.sony.resurs)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            wordExportContainer.innerHTML = wordHtml;
+        }
+
+        copyBtn.addEventListener('click', () => {
+            try {
+                // Жасырын div ішіндегіні белгілеу
+                const range = document.createRange();
+                range.selectNodeContents(wordExportContainer);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+
+                // Көшіру командасын орындау (Rich Text форматында көшіреді, Word-қа кесте болып түседі)
+                const successful = document.execCommand('copy');
+                
+                // Белгілеуді алып тастау
+                selection.removeAllRanges();
+
+                if (successful) {
+                    showToast("Жоспар сәтті көшірілді! Word құжатына қоя беріңіз.");
+                } else {
+                    showToast("Көшіру мүмкін болмады.");
+                }
+            } catch (err) {
+                console.error("Көшіру қатесі: ", err);
+                showToast("Браузер бұл функцияны қолдамайды.");
+            }
+        });
+    </script>
+</body>
+</html>
